@@ -190,10 +190,18 @@
             <span class="font-medium text-stone-600">旅行タイトル</span>
             <input id="inputTitle" type="text" class="setup-input w-full px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
           </label>
-          <label class="space-y-1">
-            <span class="font-medium text-stone-600">エリア・目的地</span>
-            <input id="inputArea" type="text" class="setup-input w-full px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
-          </label>
+          <div class="space-y-1.5 min-w-0">
+            <label for="inputArea" class="font-medium text-stone-600 block">エリア・目的地</label>
+            <input id="inputArea" type="text" placeholder="例：石川県・金沢市" class="setup-input w-full px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <div id="areaQuickSelectBox" class="space-y-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] text-stone-500 shrink-0">迷っている方はこちら：</span>
+                <button type="button" data-area-scope="domestic" class="area-scope-btn px-2.5 py-0.5 rounded-full border border-stone-300 bg-white hover:bg-stone-50 text-[11px] font-medium text-stone-700 transition">国内</button>
+                <button type="button" data-area-scope="overseas" class="area-scope-btn px-2.5 py-0.5 rounded-full border border-stone-300 bg-white hover:bg-stone-50 text-[11px] font-medium text-stone-700 transition">海外</button>
+              </div>
+              <div id="areaQuickChips" class="hidden flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
           <label class="block space-y-1 min-w-0">
             <span class="font-medium text-stone-600 block">日程（出発日）</span>
             <input id="inputStartDate" type="date" class="setup-input block w-full min-w-0 max-w-full bg-white px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
@@ -229,9 +237,10 @@
             <span class="font-medium text-stone-600">1人あたり予算上限（円）</span>
             <input id="inputBudget" type="number" step="500" class="setup-input w-full px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
           </label>
-          <label class="space-y-1 md:col-span-2">
-            <span class="font-medium text-stone-600">気分・こだわり・NG条件</span>
-            <input id="inputPreferences" type="text" placeholder="例：電車と徒歩で無理なく回りたい、海鮮と和カフェ行きたい、行列は避けたい" class="setup-input w-full px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          <label class="space-y-1 md:col-span-2 block min-w-0">
+            <span class="font-medium text-stone-600 block">気分・こだわり・NG条件</span>
+            <textarea id="inputPreferences" rows="3" placeholder="例：電車と徒歩で無理なく回りたい、海鮮と和カフェ行きたい、行列は避けたい"
+              class="setup-input block w-full px-3 py-2 rounded-lg border border-stone-300 leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
           </label>
         </div>
 
@@ -1689,6 +1698,8 @@ ${selected || '（特になし。おまかせで提案）'}
       if (resetBtn) resetBtn.classList.toggle('hidden', !canEdit);
       const blankBtn = document.getElementById('newBlankPlanBtn');
       if (blankBtn) blankBtn.classList.toggle('hidden', !canEdit);
+      const areaBox = document.getElementById('areaQuickSelectBox');
+      if (areaBox) areaBox.classList.toggle('hidden', !canEdit);
       const replaceWrap = document.getElementById('replaceCandidatesWrap');
       if (replaceWrap) replaceWrap.classList.toggle('hidden', !canEdit);
       if (jsonTa) {
@@ -1983,6 +1994,48 @@ ${selected || '（特になし。おまかせで提案）'}
       const bEl = document.getElementById('inputBudget');
       if (bEl && bEl.value !== '') state.trip.budgetPerPerson = Number(bEl.value) || 0;
     }
+
+    const AREA_QUICK_OPTIONS = {
+      domestic: ['北海道', '東北', '関東', '中部', '北陸', '近畿', '中国・四国', '九州', '沖縄'],
+      overseas: ['ハワイ', '韓国', '台湾', 'シンガポール', 'グアム', 'アメリカ', 'オーストラリア', 'ヨーロッパ']
+    };
+    let activeAreaScope = '';
+
+    document.querySelectorAll('.area-scope-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!isOrganizer()) return;
+        const scope = btn.dataset.areaScope;
+        activeAreaScope = activeAreaScope === scope ? '' : scope;
+        document.querySelectorAll('.area-scope-btn').forEach(b => {
+          const isAct = b.dataset.areaScope === activeAreaScope;
+          b.className = isAct
+            ? 'area-scope-btn px-2.5 py-0.5 rounded-full border border-teal-700 bg-teal-700 text-white text-[11px] font-semibold transition'
+            : 'area-scope-btn px-2.5 py-0.5 rounded-full border border-stone-300 bg-white hover:bg-stone-50 text-[11px] font-medium text-stone-700 transition';
+        });
+        const chipsBox = document.getElementById('areaQuickChips');
+        if (!activeAreaScope) {
+          chipsBox.classList.add('hidden');
+          chipsBox.innerHTML = '';
+          return;
+        }
+        chipsBox.classList.remove('hidden');
+        chipsBox.innerHTML = AREA_QUICK_OPTIONS[activeAreaScope].map(label =>
+          `<button type="button" data-area-val="${escapeHtml(label)}" class="area-val-chip px-2.5 py-1 rounded-full border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-900 text-[11px] font-medium transition">${escapeHtml(label)}</button>`
+        ).join('');
+        chipsBox.querySelectorAll('.area-val-chip').forEach(chip => {
+          chip.addEventListener('click', () => {
+            const val = chip.dataset.areaVal;
+            const inp = document.getElementById('inputArea');
+            inp.value = val;
+            state.trip.area = val;
+            saveLocal();
+            renderHeader();
+            document.getElementById('promptPreview').textContent = buildCandidatePrompt();
+            showToast(`エリアを「${val}」に設定しました`);
+          });
+        });
+      });
+    });
 
     setupBind.forEach(([elId, key]) => {
       const el = document.getElementById(elId);
