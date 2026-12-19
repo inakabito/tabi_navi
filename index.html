@@ -238,9 +238,14 @@
             <input id="inputBudget" type="number" step="500" class="setup-input w-full px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
           </label>
           <label class="space-y-1 md:col-span-2 block min-w-0">
-            <span class="font-medium text-stone-600 block">気分・こだわり・NG条件</span>
-            <textarea id="inputPreferences" rows="3" placeholder="例：電車と徒歩で無理なく回りたい、海鮮と和カフェ行きたい、行列は避けたい"
+            <span class="font-medium text-stone-600 block">希望・こだわり（列車・食べ物・雰囲気など）</span>
+            <textarea id="inputPreferences" rows="2" placeholder="例：電車と徒歩で回りたい、乗りたい列車名、海鮮と和カフェに行きたい"
               class="setup-input block w-full px-3 py-2 rounded-lg border border-stone-300 leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </label>
+          <label class="space-y-1 md:col-span-2 block min-w-0">
+            <span class="font-medium text-rose-700 block">NG・避けたいこと（苦手なもの・混雑など）</span>
+            <textarea id="inputNgConditions" rows="2" placeholder="例：行列・長距離徒歩は避けたい、アレルギーや苦手な食べ物、早朝出発NG"
+              class="setup-input block w-full px-3 py-2 rounded-lg border border-rose-200 bg-rose-50/30 leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-rose-400"></textarea>
           </label>
         </div>
 
@@ -749,7 +754,8 @@
           nights: 1,
           originStation: '名古屋',
           budgetPerPerson: 35000,
-          preferences: '電車とバス・徒歩で無理なく回りたい。海鮮と和カフェ行きたい。行列は避けめ。',
+          preferences: '電車とバス・徒歩で無理なく回りたい。海鮮と和カフェに行きたい。',
+          ngConditions: '行列は避けめ。',
           organizerName: 'けんた',
           organizerPasscode: ''
         },
@@ -1186,7 +1192,8 @@
 - 日程: ${formatTripDuration()}（全体${state.trip.days}日・宿泊${getNights()}泊）
 - 出発駅: ${state.trip.originStation}
 - 1人あたり予算上限: ${state.trip.budgetPerPerson}円
-- 希望・こだわり: ${state.trip.preferences}
+- 希望・こだわり（入れたい要素）: ${state.trip.preferences || '特になし'}
+- NG・避けたいこと（必ず除外・回避）: ${state.trip.ngConditions || '特になし'}
 
 お願い:
 - 観光スポット4〜6個、食事・カフェ候補4〜6個
@@ -1214,11 +1221,14 @@
 - 出発日: ${state.trip.startDate} / 日程: ${formatTripDuration()}（全体${state.trip.days}日・宿泊${getNights()}泊）
 - 出発駅: ${state.trip.originStation}
 - 1人あたり予算上限: ${state.trip.budgetPerPerson}円
+- 希望・こだわり・乗りたい列車（入れたい要素）: ${state.trip.preferences || '特になし'}
+- NG・避けたいこと（必ず除外・回避）: ${state.trip.ngConditions || '特になし'}
 - 採用したい候補:
 ${selected || '（特になし。おまかせで提案）'}
 
 お願い:
 - 1日目の最初の移動の fromStation は必ず「${state.trip.originStation}」から開始し、最終日の最後の移動の toStation は必ず「${state.trip.originStation}」に戻ること（最寄り駅を勝手に主要ターミナル駅へ省略・変更しないこと）
+- 希望・こだわりに「乗りたい列車・路線・移動手段・時間帯」の指定があれば、該当する移動区間の line / title / transportMode / memo に可能な限り反映すること
 - 移動区間は type: "train" として独立させ、transportMode（"train" / "bus" / "taxi" / "car" / "walk" / "bike"）・fromStation・toStation・line・cost（片道目安円）を入れる
 
 出力JSON形式:
@@ -1652,6 +1662,7 @@ ${selected || '（特になし。おまかせで提案）'}
       document.getElementById('inputOriginStation').value = state.trip.originStation || '';
       document.getElementById('inputBudget').value = state.trip.budgetPerPerson || 0;
       document.getElementById('inputPreferences').value = state.trip.preferences || '';
+      document.getElementById('inputNgConditions').value = state.trip.ngConditions || '';
       document.getElementById('organizerPasscodeInput').value = state.trip.organizerPasscode || '';
 
       document.querySelectorAll('.setup-input').forEach(el => el.disabled = !canEdit);
@@ -1984,7 +1995,8 @@ ${selected || '（特になし。おまかせで提案）'}
       ['inputArea', 'area'],
       ['inputStartDate', 'startDate'],
       ['inputOriginStation', 'originStation'],
-      ['inputPreferences', 'preferences']
+      ['inputPreferences', 'preferences'],
+      ['inputNgConditions', 'ngConditions']
     ];
     function syncSetupInputsToState() {
       setupBind.forEach(([elId, key]) => {
@@ -2530,6 +2542,7 @@ ${selected || '（特になし。おまかせで提案）'}
           originStation: '',
           budgetPerPerson: 20000,
           preferences: '',
+          ngConditions: '',
           organizerName: orgName,
           organizerPasscode: ''
         },
