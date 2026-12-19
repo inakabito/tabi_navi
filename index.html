@@ -297,6 +297,27 @@
           <p class="text-xs text-stone-500 mt-1">下のボタンでプロンプトをコピー → 普段使っているGeminiやChatGPTに貼り付け → 返ってきたJSONを下に貼るだけで取り込めます。</p>
         </div>
 
+        <!-- Participant-only extra wish & NG input (synced via Share URL + Merge) -->
+        <div id="participantExtraBox" class="hidden rounded-xl bg-teal-50/60 border border-teal-200 p-3 space-y-2.5 text-xs">
+          <div class="space-y-1">
+            <label for="participantExtraInput" class="font-bold text-teal-900 block">あなたの追加希望（共有・候補出し用）</label>
+            <textarea id="participantExtraInput" rows="2" placeholder="例：抹茶カフェを3件くらい、雨の日でも楽しめる場所、駅近のラーメン屋"
+              class="block w-full px-3 py-2 rounded-lg border border-teal-200 bg-white leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </div>
+          <div class="space-y-1">
+            <label for="participantNgInput" class="font-bold text-rose-800 block">あなたのNG・避けたいこと（共有・コース配慮用）</label>
+            <textarea id="participantNgInput" rows="2" placeholder="例：アレルギーや苦手な食べ物、階段が多い場所・長距離徒歩NG、人混みが苦手"
+              class="block w-full px-3 py-2 rounded-lg border border-rose-200 bg-white leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-rose-400"></textarea>
+          </div>
+          <p class="text-[11px] text-teal-800/90">※入力内容は共有URLに含まれ、主催者がURLをマージするとコース作成時にも自動で反映されます。</p>
+        </div>
+
+        <!-- Organizer-only summary of participants' extra wishes & NGs -->
+        <div id="memberNotesSummaryBox" class="hidden rounded-xl bg-amber-50/70 border border-amber-200 p-3 space-y-1.5 text-xs">
+          <p class="font-bold text-amber-950">みんなから届いた追加希望・NG（コース化プロンプトに自動反映）</p>
+          <div id="memberNotesSummaryList" class="space-y-1 text-[11px] text-amber-950/90"></div>
+        </div>
+
         <div id="copyPromptBtnGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <button id="copyCandidatePromptBtn" type="button"
             class="w-full py-2.5 px-3 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-900 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
@@ -760,6 +781,7 @@
           organizerPasscode: ''
         },
         members: ['けんた', 'さくら', 'たろう'],
+        memberNotes: {},
         candidates: [
           {
             id: 'c1',
@@ -1184,6 +1206,35 @@
     }
 
     // AI Prompts
+    function ensureMemberNotes() {
+      if (!state.memberNotes || typeof state.memberNotes !== 'object') state.memberNotes = {};
+      return state.memberNotes;
+    }
+
+    function getAllMemberNotesLines() {
+      const notes = ensureMemberNotes();
+      const lines = [];
+      Object.keys(notes).forEach(m => {
+        if (!isSafeKey(m) || !Object.prototype.hasOwnProperty.call(notes, m)) return;
+        const entry = notes[m] || {};
+        if (entry.wish && entry.wish.trim()) lines.push(`- 追加希望（${m}）: ${entry.wish.trim()}`);
+        if (entry.ng && entry.ng.trim()) lines.push(`- NG・避けたいこと（${m}・必ず除外/回避）: ${entry.ng.trim()}`);
+      });
+      return lines;
+    }
+
+    function getParticipantExtraPromptLine() {
+      const lines = isOrganizer() ? getAllMemberNotesLines() : (() => {
+        const notes = ensureMemberNotes();
+        const entry = notes[currentUser] || {};
+        const arr = [];
+        if (entry.wish && entry.wish.trim()) arr.push(`- 追加希望（${currentUser}）: ${entry.wish.trim()}`);
+        if (entry.ng && entry.ng.trim()) arr.push(`- NG・避けたいこと（${currentUser}・必ず除外/回避）: ${entry.ng.trim()}`);
+        return arr;
+      })();
+      return lines.length ? '\n' + lines.join('\n') : '';
+    }
+
     function buildCandidatePrompt() {
       return `以下の条件で旅行の候補スポットを出してください。出力はJSONのみにしてください。
 
@@ -1193,7 +1244,7 @@
 - 出発駅: ${state.trip.originStation}
 - 1人あたり予算上限: ${state.trip.budgetPerPerson}円
 - 希望・こだわり（入れたい要素）: ${state.trip.preferences || '特になし'}
-- NG・避けたいこと（必ず除外・回避）: ${state.trip.ngConditions || '特になし'}
+- NG・避けたいこと（必ず除外・回避）: ${state.trip.ngConditions || '特になし'}${getParticipantExtraPromptLine()}
 
 お願い:
 - 観光スポット4〜6個、食事・カフェ候補4〜6個
@@ -1222,7 +1273,7 @@
 - 出発駅: ${state.trip.originStation}
 - 1人あたり予算上限: ${state.trip.budgetPerPerson}円
 - 希望・こだわり・乗りたい列車（入れたい要素）: ${state.trip.preferences || '特になし'}
-- NG・避けたいこと（必ず除外・回避）: ${state.trip.ngConditions || '特になし'}
+- NG・避けたいこと（必ず除外・回避）: ${state.trip.ngConditions || '特になし'}${(() => { const l = getAllMemberNotesLines(); return l.length ? '\n' + l.join('\n') : ''; })()}
 - 採用したい候補:
 ${selected || '（特になし。おまかせで提案）'}
 
@@ -1711,6 +1762,39 @@ ${selected || '（特になし。おまかせで提案）'}
       if (blankBtn) blankBtn.classList.toggle('hidden', !canEdit);
       const areaBox = document.getElementById('areaQuickSelectBox');
       if (areaBox) areaBox.classList.toggle('hidden', !canEdit);
+      const partExtraBox = document.getElementById('participantExtraBox');
+      if (partExtraBox) {
+        partExtraBox.classList.toggle('hidden', canEdit);
+        if (!canEdit) {
+          const entry = (ensureMemberNotes())[currentUser] || {};
+          const wEl = document.getElementById('participantExtraInput');
+          const nEl = document.getElementById('participantNgInput');
+          if (wEl) wEl.value = entry.wish || '';
+          if (nEl) nEl.value = entry.ng || '';
+        }
+      }
+      const summaryBox = document.getElementById('memberNotesSummaryBox');
+      const summaryList = document.getElementById('memberNotesSummaryList');
+      if (summaryBox && summaryList) {
+        const notes = ensureMemberNotes();
+        const items = Object.keys(notes)
+          .filter(m => isSafeKey(m) && Object.prototype.hasOwnProperty.call(notes, m))
+          .map(m => ({ m, wish: (notes[m].wish || '').trim(), ng: (notes[m].ng || '').trim() }))
+          .filter(x => x.wish || x.ng);
+        if (canEdit && items.length > 0) {
+          summaryBox.classList.remove('hidden');
+          summaryList.innerHTML = items.map(x => `
+            <div class="rounded-lg bg-white/80 border border-amber-200/80 px-2.5 py-1.5 space-y-0.5">
+              <p class="font-bold text-stone-800">${escapeHtml(x.m)}</p>
+              ${x.wish ? `<p><span class="text-teal-700 font-semibold">希望:</span> ${escapeHtml(x.wish)}</p>` : ''}
+              ${x.ng ? `<p><span class="text-rose-700 font-semibold">NG:</span> ${escapeHtml(x.ng)}</p>` : ''}
+            </div>
+          `).join('');
+        } else {
+          summaryBox.classList.add('hidden');
+          summaryList.innerHTML = '';
+        }
+      }
       const replaceWrap = document.getElementById('replaceCandidatesWrap');
       if (replaceWrap) replaceWrap.classList.toggle('hidden', !canEdit);
       if (jsonTa) {
@@ -2165,6 +2249,18 @@ ${selected || '（特になし。おまかせで提案）'}
     });
 
     // AI Bridge Buttons
+    function updateCurrentMemberNote() {
+      if (isOrganizer()) return;
+      const notes = ensureMemberNotes();
+      const wish = (document.getElementById('participantExtraInput').value || '');
+      const ng = (document.getElementById('participantNgInput').value || '');
+      notes[currentUser] = { wish, ng, updatedAt: Date.now() };
+      saveLocal();
+      document.getElementById('promptPreview').textContent = buildCandidatePrompt();
+    }
+    document.getElementById('participantExtraInput').addEventListener('input', updateCurrentMemberNote);
+    document.getElementById('participantNgInput').addEventListener('input', updateCurrentMemberNote);
+
     document.getElementById('copyCandidatePromptBtn').addEventListener('click', () => {
       syncSetupInputsToState();
       saveLocal();
@@ -2547,6 +2643,7 @@ ${selected || '（特になし。おまかせで提案）'}
           organizerPasscode: ''
         },
         members: keptMembers,
+        memberNotes: {},
         candidates: [],
         itinerary: []
       };
@@ -2665,7 +2762,29 @@ ${selected || '（特になし。おまかせで提案）'}
         });
       });
 
-      return { mergedVotes, mergedNotes, addedCandidates, addedMembers, touchedMembers: Array.from(touchedMembers) };
+      let mergedMemberNotes = 0;
+      const inMemberNotes = (incoming.memberNotes && typeof incoming.memberNotes === 'object') ? incoming.memberNotes : {};
+      const localMemberNotes = ensureMemberNotes();
+      Object.keys(inMemberNotes).forEach(m => {
+        if (!isSafeKey(m) || !Object.prototype.hasOwnProperty.call(inMemberNotes, m)) return;
+        const inc = inMemberNotes[m] || {};
+        const loc = localMemberNotes[m] || {};
+        const inTime = Number(inc.updatedAt) || 0;
+        const locTime = Number(loc.updatedAt) || 0;
+        const hasInc = Boolean((inc.wish || '').trim() || (inc.ng || '').trim());
+        const hasLoc = Boolean((loc.wish || '').trim() || (loc.ng || '').trim());
+        if (hasInc && (inTime > locTime || !hasLoc)) {
+          localMemberNotes[m] = {
+            wish: String(inc.wish || ''),
+            ng: String(inc.ng || ''),
+            updatedAt: inTime || Date.now()
+          };
+          mergedMemberNotes++;
+          touchedMembers.add(m);
+        }
+      });
+
+      return { mergedVotes, mergedNotes, mergedMemberNotes, addedCandidates, addedMembers, touchedMembers: Array.from(touchedMembers) };
     }
 
     document.getElementById('mergeShareUrlBtn').addEventListener('click', async () => {
@@ -2676,7 +2795,7 @@ ${selected || '（特になし。おまかせで提案）'}
 
       const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       let validCount = 0;
-      let totalVotes = 0, totalNotes = 0, totalCands = 0, totalMembers = 0;
+      let totalVotes = 0, totalNotes = 0, totalMemberNotes = 0, totalCands = 0, totalMembers = 0;
       const allTouched = new Set();
 
       for (const line of lines) {
@@ -2686,6 +2805,7 @@ ${selected || '（特になし。おまかせで提案）'}
         const res = mergeIncomingState(parsed);
         totalVotes += res.mergedVotes;
         totalNotes += res.mergedNotes;
+        totalMemberNotes += res.mergedMemberNotes || 0;
         totalCands += res.addedCandidates;
         totalMembers += res.addedMembers;
         res.touchedMembers.forEach(m => allTouched.add(m));
@@ -2701,7 +2821,7 @@ ${selected || '（特になし。おまかせで提案）'}
       document.getElementById('pasteShareUrlInput').value = '';
 
       const who = allTouched.size > 0 ? Array.from(allTouched).join('・') : '変更なし';
-      resultBox.innerHTML = `<strong>${validCount}本のURLを統合しました。</strong><br>反映：投票 <strong>${totalVotes}件</strong> / メモ <strong>${totalNotes}件</strong> / 新候補 <strong>${totalCands}件</strong> / 新メンバー <strong>${totalMembers}件</strong>（対象：${escapeHtml(who)}）`;
+      resultBox.innerHTML = `<strong>${validCount}本のURLを統合しました。</strong><br>反映：投票 <strong>${totalVotes}件</strong> / メモ <strong>${totalNotes}件</strong> / 個人希望・NG <strong>${totalMemberNotes}件</strong> / 新候補 <strong>${totalCands}件</strong> / 新メンバー <strong>${totalMembers}件</strong>（対象：${escapeHtml(who)}）`;
       resultBox.classList.remove('hidden');
       showToast(`${validCount}本のURLをマージしました`);
     });
