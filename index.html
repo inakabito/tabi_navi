@@ -32,6 +32,16 @@
       from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
     }
+    input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      min-height: 36px;
+    }
   </style>
 </head>
 <body class="min-h-screen pb-24 md:pb-12">
@@ -184,13 +194,13 @@
             <span class="font-medium text-stone-600">エリア・目的地</span>
             <input id="inputArea" type="text" class="setup-input w-full px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
           </label>
-          <label class="space-y-1">
-            <span class="font-medium text-stone-600">日程（出発日）</span>
-            <input id="inputStartDate" type="date" class="setup-input w-full px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          <label class="block space-y-1 min-w-0">
+            <span class="font-medium text-stone-600 block">日程（出発日）</span>
+            <input id="inputStartDate" type="date" class="setup-input block w-full min-w-0 max-w-full bg-white px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
           </label>
-          <div class="space-y-1.5">
+          <div class="space-y-1.5 min-w-0">
             <label class="font-medium text-stone-600 block">日程（日数・宿泊数）</label>
-            <select id="inputDays" class="setup-input w-full px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <select id="inputDays" class="setup-input block w-full min-w-0 max-w-full px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
               <option value="1">日帰り（1日）</option>
               <option value="2">1泊2日</option>
               <option value="3">2泊3日</option>
@@ -2043,18 +2053,33 @@ ${selected || '（特になし。おまかせで提案）'}
       document.getElementById('promptPreview').textContent = p;
       copyText(p, 'コース化プロンプトをコピーしました');
     });
-    function getSavedAiProvider() {
+    const memoryAiStore = {};
+    function safeAiGet(key) {
       try {
-        const p = localStorage.getItem(AI_PROVIDER_STORAGE_KEY);
-        return (p === 'openai' || p === 'gemini') ? p : 'gemini';
-      } catch (e) { return 'gemini'; }
+        const v = localStorage.getItem(key);
+        if (v !== null) return v;
+      } catch (e) {}
+      return Object.prototype.hasOwnProperty.call(memoryAiStore, key) ? memoryAiStore[key] : '';
+    }
+    function safeAiSet(key, value) {
+      memoryAiStore[key] = value;
+      try { localStorage.setItem(key, value); } catch (e) {}
+    }
+    function safeAiRemove(key) {
+      delete memoryAiStore[key];
+      try { localStorage.removeItem(key); } catch (e) {}
+    }
+
+    function getSavedAiProvider() {
+      const p = safeAiGet(AI_PROVIDER_STORAGE_KEY);
+      return (p === 'openai' || p === 'gemini') ? p : 'gemini';
     }
     function getSavedApiKey(provider) {
-      try { return localStorage.getItem(API_KEY_STORAGE_KEYS[provider]) || ''; } catch (e) { return ''; }
+      return safeAiGet(API_KEY_STORAGE_KEYS[provider]) || '';
     }
     function getSavedAiModel(provider) {
       const fallback = AI_MODEL_OPTIONS[provider][0].value;
-      try { return localStorage.getItem(API_MODEL_STORAGE_KEYS[provider]) || fallback; } catch (e) { return fallback; }
+      return safeAiGet(API_MODEL_STORAGE_KEYS[provider]) || fallback;
     }
     function getSelectedModelValue() {
       const sel = document.getElementById('aiModelSelect');
@@ -2250,7 +2275,7 @@ ${selected || '（特になし。おまかせで提案）'}
     }
 
     document.getElementById('aiProviderSelect').addEventListener('change', (e) => {
-      try { localStorage.setItem(AI_PROVIDER_STORAGE_KEY, e.target.value); } catch (err) {}
+      safeAiSet(AI_PROVIDER_STORAGE_KEY, e.target.value);
       syncGeminiKeyUI();
       document.getElementById('geminiApiStatusMsg').classList.add('hidden');
     });
@@ -2261,7 +2286,7 @@ ${selected || '（特になし。おまかせで提案）'}
       customInp.classList.toggle('hidden', !isCustom);
       if (!isCustom) {
         const provider = getSavedAiProvider();
-        try { localStorage.setItem(API_MODEL_STORAGE_KEYS[provider], e.target.value); } catch (err) {}
+        safeAiSet(API_MODEL_STORAGE_KEYS[provider], e.target.value);
       } else {
         customInp.focus();
       }
@@ -2271,11 +2296,9 @@ ${selected || '（特になし。おまかせで提案）'}
       const provider = getSavedAiProvider();
       const k = document.getElementById('geminiApiKeyInput').value.trim();
       const m = getSelectedModelValue() || AI_MODEL_OPTIONS[provider][0].value;
-      try {
-        if (k) localStorage.setItem(API_KEY_STORAGE_KEYS[provider], k);
-        else localStorage.removeItem(API_KEY_STORAGE_KEYS[provider]);
-        localStorage.setItem(API_MODEL_STORAGE_KEYS[provider], m);
-      } catch (e) {}
+      if (k) safeAiSet(API_KEY_STORAGE_KEYS[provider], k);
+      else safeAiRemove(API_KEY_STORAGE_KEYS[provider]);
+      safeAiSet(API_MODEL_STORAGE_KEYS[provider], m);
       syncGeminiKeyUI();
       const provName = provider === 'openai' ? 'ChatGPT' : 'Gemini';
       setGeminiStatus(k ? `この端末だけに${provName}のAPIキーを保存しました（共有URLには含まれません）。` : 'APIキーは未設定です。', 'ok');
@@ -2284,7 +2307,7 @@ ${selected || '（特になし。おまかせで提案）'}
 
     document.getElementById('clearGeminiKeyBtn').addEventListener('click', () => {
       const provider = getSavedAiProvider();
-      try { localStorage.removeItem(API_KEY_STORAGE_KEYS[provider]); } catch (e) {}
+      safeAiRemove(API_KEY_STORAGE_KEYS[provider]);
       syncGeminiKeyUI();
       setGeminiStatus('この端末からAPIキーを削除しました。', 'info');
       showToast('APIキーを削除しました');
