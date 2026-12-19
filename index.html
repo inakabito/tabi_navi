@@ -79,20 +79,20 @@
     <!-- Navigation Tabs -->
     <nav class="max-w-4xl mx-auto px-2 border-t border-stone-100">
       <div class="flex overflow-x-auto tab-scroll">
-        <button type="button" data-tab="candidates" class="nav-tab flex-1 min-w-[82px] py-2.5 px-2 text-xs font-semibold border-b-2 transition flex items-center justify-center gap-1 whitespace-nowrap">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+        <button type="button" data-tab="candidates" class="nav-tab flex-1 min-w-fit py-2.5 px-2.5 text-xs font-semibold border-b-2 transition flex items-center justify-center gap-1 whitespace-nowrap">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0"></i>
           <span>候補・投票</span>
         </button>
-        <button type="button" data-tab="itinerary" class="nav-tab flex-1 min-w-[82px] py-2.5 px-2 text-xs font-semibold border-b-2 transition flex items-center justify-center gap-1 whitespace-nowrap">
-          <i data-lucide="train-front" class="w-3.5 h-3.5"></i>
+        <button type="button" data-tab="itinerary" class="nav-tab flex-1 min-w-fit py-2.5 px-2.5 text-xs font-semibold border-b-2 transition flex items-center justify-center gap-1 whitespace-nowrap">
+          <i data-lucide="train-front" class="w-3.5 h-3.5 shrink-0"></i>
           <span>しおり・移動</span>
         </button>
-        <button type="button" data-tab="setup" class="nav-tab flex-1 min-w-[82px] py-2.5 px-2 text-xs font-semibold border-b-2 transition flex items-center justify-center gap-1 whitespace-nowrap">
-          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+        <button type="button" data-tab="setup" class="nav-tab flex-1 min-w-fit py-2.5 px-2.5 text-xs font-semibold border-b-2 transition flex items-center justify-center gap-1 whitespace-nowrap">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 shrink-0"></i>
           <span>条件・AI</span>
         </button>
-        <button type="button" data-tab="share" class="nav-tab flex-1 min-w-[82px] py-2.5 px-2 text-xs font-semibold border-b-2 transition flex items-center justify-center gap-1 whitespace-nowrap">
-          <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+        <button type="button" data-tab="share" class="nav-tab flex-1 min-w-fit py-2.5 px-2.5 text-xs font-semibold border-b-2 transition flex items-center justify-center gap-1 whitespace-nowrap">
+          <i data-lucide="share-2" class="w-3.5 h-3.5 shrink-0"></i>
           <span>URL共有</span>
         </button>
       </div>
@@ -1283,7 +1283,7 @@ ${selected || '（特になし。おまかせで提案）'}
     function renderTabs() {
       document.querySelectorAll('.nav-tab').forEach(btn => {
         const active = btn.dataset.tab === currentTab;
-        btn.className = `nav-tab flex-1 min-w-[82px] py-2.5 px-2 text-xs font-semibold border-b-2 transition flex items-center justify-center gap-1 whitespace-nowrap ${
+        btn.className = `nav-tab flex-1 min-w-fit py-2.5 px-2.5 text-xs font-semibold border-b-2 transition flex items-center justify-center gap-1 whitespace-nowrap ${
           active ? 'border-teal-700 text-teal-800 bg-teal-50/40' : 'border-transparent text-stone-500 hover:text-stone-700'
         }`;
       });
