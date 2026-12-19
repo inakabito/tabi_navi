@@ -49,13 +49,21 @@
         </div>
       </div>
 
-      <!-- Identity Switcher Button -->
-      <button id="openUserModalBtn" type="button"
+      <div class="shrink-0 flex items-center gap-1.5">
+        <!-- Help Guide Button -->
+        <button id="openHelpModalBtn" type="button" aria-label="使い方"
+          class="w-8 h-8 rounded-full border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-600 flex items-center justify-center transition">
+          <i data-lucide="help-circle" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Identity Switcher Button -->
+        <button id="openUserModalBtn" type="button"
         class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-stone-300 bg-stone-50 hover:bg-stone-100 text-xs font-medium text-stone-700 transition">
         <i data-lucide="user-circle-2" class="w-4 h-4 text-teal-700"></i>
         <span id="currentUserBadge">選択中</span>
         <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-stone-400"></i>
-      </button>
+        </button>
+      </div>
     </div>
 
     <!-- Navigation Tabs -->
@@ -219,12 +227,21 @@
 
         <!-- Members & Organizer Passcode -->
         <div class="pt-3 border-t border-stone-100 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div class="space-y-2">
-            <span class="font-medium text-stone-600 block">参加者メンバー</span>
-            <div id="memberChips" class="flex flex-wrap gap-1.5"></div>
-            <div id="addMemberRow" class="flex gap-1.5">
-              <input id="newMemberName" type="text" placeholder="名前を追加" class="flex-1 px-3 py-1.5 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
-              <button id="addMemberBtn" type="button" class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-900 text-white font-medium transition">追加</button>
+          <div class="space-y-2.5">
+            <div id="organizerNameRow" class="space-y-1">
+              <span class="font-medium text-stone-600 block">主催者の名前</span>
+              <div class="flex gap-1.5">
+                <input id="organizerNameInput" type="text" placeholder="例：けんた" class="flex-1 px-3 py-1.5 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <button id="saveOrganizerNameBtn" type="button" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-medium transition shrink-0">変更</button>
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <span class="font-medium text-stone-600 block">参加者メンバー</span>
+              <div id="memberChips" class="flex flex-wrap gap-1.5"></div>
+              <div id="addMemberRow" class="flex gap-1.5">
+                <input id="newMemberName" type="text" placeholder="名前を追加" class="flex-1 px-3 py-1.5 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <button id="addMemberBtn" type="button" class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-900 text-white font-medium transition shrink-0">追加</button>
+              </div>
             </div>
           </div>
 
@@ -369,17 +386,6 @@
         </div>
       </div>
 
-      <!-- Workflow Explanation Card -->
-      <div class="bg-amber-50/70 rounded-2xl border border-amber-200 p-4 text-xs text-amber-950 space-y-1.5">
-        <p class="font-bold flex items-center gap-1.5">
-          <i data-lucide="info" class="w-4 h-4 text-amber-600"></i>
-          この方式のメリットと注意点
-        </p>
-        <ul class="list-disc pl-5 space-y-1 text-amber-900/90 leading-relaxed">
-          <li><strong>いい点：</strong>ログイン・サーバー代・アプリインストールが一切不要。友達にURLを1個送るだけ。</li>
-          <li><strong>注意点：</strong>2人が同時に編集しても、人ごとの投票・メモなら「マージ（統合）」で上書きせず合体できる。ただしスポットの削除やしおりの並び替えは主催者だけが触る運用にすると事故らない。</li>
-        </ul>
-      </div>
     </section>
   </main>
 
@@ -493,6 +499,95 @@
     </div>
   </div>
 
+  <!-- Modal: Confirm Overwrite Load -->
+  <div id="overwriteConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-[1px] p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-3.5 fade-in">
+      <div class="flex items-start gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+        </div>
+        <div class="space-y-1 min-w-0">
+          <h3 class="text-sm font-bold text-stone-800">丸ごと上書きして読み込みますか？</h3>
+          <p class="text-xs text-stone-600 leading-relaxed">
+            今開いているプランのデータ（全員の投票・メモ・しおり）は<strong>すべて消えて</strong>、次のプランに入れ替わります：
+          </p>
+          <p id="overwriteTargetTitle" class="text-xs font-bold text-stone-800 bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1.5 truncate"></p>
+          <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-relaxed">
+            ※みんなの投票を足し合わせたい場合は、キャンセルして<strong>「投票・メモをマージ（統合）」</strong>を使ってください。
+          </p>
+        </div>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button id="cancelOverwriteBtn" type="button"
+          class="flex-1 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold transition">
+          キャンセル
+        </button>
+        <button id="confirmOverwriteBtn" type="button"
+          class="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition shadow-sm">
+          上書きして読み込む
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Help Guide (使い方) -->
+  <div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-[1px] p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4 fade-in max-h-[85vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-stone-800">たびナビの使い方</h3>
+          <p class="text-xs text-stone-500 mt-0.5">ログイン不要・URLを送るだけでみんなで計画できます。</p>
+        </div>
+        <button id="closeHelpModalBtn" type="button" class="text-stone-400 hover:text-stone-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs leading-relaxed">
+        <div class="rounded-xl bg-stone-50 border border-stone-200 p-3.5 space-y-1.5">
+          <p class="font-bold text-stone-800 flex items-center gap-1.5">
+            <i data-lucide="user" class="w-4 h-4 text-teal-700"></i>
+            参加する人の使い方（3ステップ）
+          </p>
+          <ol class="list-decimal pl-5 space-y-1 text-stone-700">
+            <li>右上の名前ボタンから<strong>自分の名前</strong>を選ぶ</li>
+            <li>「候補・投票」タブで<strong>◎ / ○ / △</strong>とひとことメモを入力</li>
+            <li>「URL共有」タブで<strong>共有URLをコピー</strong>して、主催者へ送る</li>
+          </ol>
+        </div>
+
+        <div class="rounded-xl bg-teal-50/70 border border-teal-200 p-3.5 space-y-1.5">
+          <p class="font-bold text-teal-900 flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4 text-teal-700"></i>
+            主催者の使い方
+          </p>
+          <ol class="list-decimal pl-5 space-y-1 text-teal-950/90">
+            <li>「条件・AI」タブで日程・予算・メンバーを設定し、プロンプトを使って候補を追加</li>
+            <li>みんなから返ってきたURLを「URL共有」タブに貼り、<strong>「投票・メモをマージ（統合）」</strong>でまとめる</li>
+            <li>「しおり・移動」タブで時間と移動手段を整えて、最新URLをみんなに送る</li>
+          </ol>
+          <p class="text-[11px] text-teal-800/90 pt-0.5">※「丸ごと上書き読込」は今のデータを全部消して入れ替えるボタンなので、投票集めにはマージを使ってください。</p>
+        </div>
+
+        <div class="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3.5 space-y-1.5">
+          <p class="font-bold text-indigo-900 flex items-center gap-1.5">
+            <i data-lucide="smartphone" class="w-4 h-4 text-indigo-700"></i>
+            スマホのホーム画面に追加する
+          </p>
+          <ul class="list-disc pl-5 space-y-1 text-indigo-950/90">
+            <li><strong>iPhone（Safari）：</strong>共有ボタン →「ホーム画面に追加」→「Webアプリとして開く」をオン</li>
+            <li><strong>Android（Chrome）：</strong>右上メニュー（⋮）→「ホーム画面に追加」</li>
+          </ul>
+        </div>
+      </div>
+
+      <button id="closeHelpModalBottomBtn" type="button"
+        class="w-full py-2.5 rounded-xl bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold transition">
+        閉じる
+      </button>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-stone-900 text-white text-xs font-medium shadow-lg flex items-center gap-1.5 whitespace-nowrap">
     <i data-lucide="check-circle-2" class="w-4 h-4 text-teal-400"></i>
@@ -514,10 +609,10 @@
           originStation: '名古屋',
           budgetPerPerson: 35000,
           preferences: '電車とバス・徒歩で無理なく回りたい。海鮮と和カフェ行きたい。行列は避けめ。',
-          organizerName: 'かず',
+          organizerName: 'けんた',
           organizerPasscode: ''
         },
-        members: ['かず', 'さくら', 'たろう'],
+        members: ['けんた', 'さくら', 'たろう'],
         candidates: [
           {
             id: 'c1',
@@ -527,7 +622,7 @@
             duration: '60〜90分',
             cost: 320,
             desc: '日本三名園のひとつ。大人個人入園料は320円（公式案内）。冬の雪吊りの時期も見ごたえあり。',
-            votes: { 'かず': 'good', 'さくら': 'good', 'たろう': 'ok' },
+            votes: { 'けんた': 'good', 'さくら': 'good', 'たろう': 'ok' },
             notes: { 'さくら': '写真たくさん撮りたい！' }
           },
           {
@@ -538,7 +633,7 @@
             duration: '90分',
             cost: 1200,
             desc: '建物（交流ゾーン）への入館は無料。展覧会ゾーンは観覧券が必要（金額は展覧会により変動・目安入力）。',
-            votes: { 'かず': 'good', 'さくら': 'ok', 'たろう': 'good' },
+            votes: { 'けんた': 'good', 'さくら': 'ok', 'たろう': 'good' },
             notes: {}
           },
           {
@@ -549,7 +644,7 @@
             duration: '60分',
             cost: 2800,
             desc: '市場で食べ歩き＆海鮮丼ランチ。昼どきは混みやすいので少し早めか遅めが安心。',
-            votes: { 'かず': 'good', 'さくら': 'good', 'たろう': 'good' },
+            votes: { 'けんた': 'good', 'さくら': 'good', 'たろう': 'good' },
             notes: { 'たろう': 'のどぐろ食べてみたい' }
           },
           {
@@ -560,7 +655,7 @@
             duration: '90分',
             cost: 1500,
             desc: '町家が並ぶエリア。抹茶や和菓子カフェ、お土産探しにぴったり。',
-            votes: { 'かず': 'ok', 'さくら': 'good', 'たろう': 'ok' },
+            votes: { 'けんた': 'ok', 'さくら': 'good', 'たろう': 'ok' },
             notes: {}
           },
           {
@@ -571,7 +666,7 @@
             duration: '90分',
             cost: 4000,
             desc: '車麩やバイ貝など金沢らしいおでん。予約できるお店を先に押さえるとスムーズ。',
-            votes: { 'かず': 'good', 'さくら': 'ok', 'たろう': 'good' },
+            votes: { 'けんた': 'good', 'さくら': 'ok', 'たろう': 'good' },
             notes: {}
           },
           {
@@ -582,7 +677,7 @@
             duration: '45分',
             cost: 0,
             desc: '土塀が続く静かな散策エリア。香林坊から歩いてすぐ行ける。',
-            votes: { 'かず': 'ok', 'さくら': 'skip', 'たろう': 'ok' },
+            votes: { 'けんた': 'ok', 'さくら': 'skip', 'たろう': 'ok' },
             notes: {}
           }
         ],
@@ -648,7 +743,7 @@
     let currentTab = 'candidates';
     let currentFilter = 'all';
     let currentDay = 1;
-    let currentUser = 'かず';
+    let currentUser = 'けんた';
     let organizerUnlocked = true; // Unlocked initially in sample when no passcode is set
     let bookmarkMode = false;
     let editingItinId = null;
@@ -1384,6 +1479,8 @@ ${selected || '（特になし。おまかせで提案）'}
       document.getElementById('organizerPasscodeInput').value = state.trip.organizerPasscode || '';
 
       document.querySelectorAll('.setup-input').forEach(el => el.disabled = !canEdit);
+      document.getElementById('organizerNameInput').value = state.trip.organizerName || '';
+      document.getElementById('organizerNameRow').classList.toggle('hidden', !canEdit);
       document.getElementById('addMemberRow').classList.toggle('hidden', !canEdit);
       document.getElementById('passcodeRow').classList.toggle('hidden', !canEdit);
       document.getElementById('quickBackupBeforeLockBtn').classList.toggle('hidden', !canEdit);
@@ -1529,6 +1626,20 @@ ${selected || '（特になし。おまかせで提案）'}
         if (window.lucide) lucide.createIcons();
       });
     });
+
+    document.getElementById('openHelpModalBtn').addEventListener('click', () => {
+      const m = document.getElementById('helpModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    });
+    const closeHelp = () => {
+      const m = document.getElementById('helpModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    };
+    document.getElementById('closeHelpModalBtn').addEventListener('click', closeHelp);
+    document.getElementById('closeHelpModalBottomBtn').addEventListener('click', closeHelp);
 
     document.getElementById('openUserModalBtn').addEventListener('click', openUserModal);
     document.getElementById('closeUserModalBtn').addEventListener('click', () => {
@@ -1725,6 +1836,32 @@ ${selected || '（特になし。おまかせで提案）'}
       saveLocal();
       renderItinerary();
     });
+    document.getElementById('saveOrganizerNameBtn').addEventListener('click', () => {
+      if (!isOrganizer()) { showToast('主催者のみ変更できます'); return; }
+      const newName = document.getElementById('organizerNameInput').value.trim();
+      const oldName = state.trip.organizerName;
+      if (!newName) { showToast('名前を入力してください'); return; }
+      if (newName === oldName) { showToast('同じ名前です'); return; }
+      if (state.members.includes(newName)) { showToast('他のメンバーと同じ名前は使えません'); return; }
+
+      state.trip.organizerName = newName;
+      state.members = state.members.map(m => m === oldName ? newName : m);
+      if (currentUser === oldName) currentUser = newName;
+
+      state.candidates.forEach(c => {
+        ['votes', 'notes', 'voteTimes', 'noteTimes'].forEach(mapKey => {
+          if (c[mapKey] && Object.prototype.hasOwnProperty.call(c[mapKey], oldName)) {
+            c[mapKey][newName] = c[mapKey][oldName];
+            delete c[mapKey][oldName];
+          }
+        });
+      });
+
+      saveLocal();
+      renderAll();
+      showToast(`主催者名を「${newName}」に変更しました`);
+    });
+
     document.getElementById('addMemberBtn').addEventListener('click', () => {
       const inp = document.getElementById('newMemberName');
       const name = inp.value.trim();
@@ -1947,17 +2084,48 @@ ${selected || '（特になし。おまかせで提案）'}
       showToast(`${validCount}本のURLをマージしました`);
     });
 
+    let pendingOverwriteState = null;
+
     document.getElementById('loadShareUrlBtn').addEventListener('click', async () => {
       if (!isOrganizer()) { showToast('上書き読み込みは主催者のみ実行できます'); return; }
       const raw = document.getElementById('pasteShareUrlInput').value.trim();
       const firstLine = raw.split(/\r?\n/).map(l => l.trim()).find(Boolean) || '';
-      if (await tryLoadFromHashAsync(firstLine)) {
+      const parsed = await extractPayloadFromUrlAsync(firstLine);
+      if (!parsed) {
+        showToast('有効な共有URLが見つかりませんでした');
+        return;
+      }
+      pendingOverwriteState = parsed;
+      document.getElementById('overwriteTargetTitle').textContent = parsed.trip.title || '（タイトルなし）';
+      const modal = document.getElementById('overwriteConfirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('cancelOverwriteBtn').addEventListener('click', () => {
+      pendingOverwriteState = null;
+      const modal = document.getElementById('overwriteConfirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('confirmOverwriteBtn').addEventListener('click', () => {
+      if (pendingOverwriteState) {
+        state = pendingOverwriteState;
+        pendingOverwriteState = null;
+        currentUser = state.members[0] || state.trip.organizerName;
+        organizerUnlocked = !state.trip.organizerPasscode;
+        currentDay = 1;
+        saveLocal();
+        renderAll();
         document.getElementById('pasteShareUrlInput').value = '';
         document.getElementById('mergeResultBox').classList.add('hidden');
         showToast('共有URLのプランで上書きしました');
-      } else {
-        showToast('有効な共有URLが見つかりませんでした');
       }
+      const modal = document.getElementById('overwriteConfirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     });
 
     document.getElementById('fillTestMergeUrlsBtn').addEventListener('click', async () => {
