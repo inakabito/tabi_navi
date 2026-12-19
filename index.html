@@ -307,6 +307,57 @@
             </button>
           </div>
         </div>
+
+        <!-- Optional: Direct Gemini API (Organizer + Device-local only) -->
+        <details id="geminiApiSection" class="pt-3 border-t border-stone-100">
+          <summary class="cursor-pointer text-xs font-semibold text-stone-700 hover:text-teal-800 flex items-center justify-between gap-2">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="key-round" class="w-3.5 h-3.5 text-teal-700"></i>
+              任意：Gemini APIで直接生成する（主催者・この端末のみ）
+            </span>
+            <span id="geminiKeyStatusBadge" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-stone-100 text-stone-500">未設定</span>
+          </summary>
+          <div class="mt-3 p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-3 text-xs">
+            <p class="text-[11px] text-stone-600 leading-relaxed">
+              APIキーは<strong>この端末のブラウザだけに保存</strong>され、参加者に送る共有URLやJSONバックアップには一切含まれません。
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <label class="space-y-1">
+                <span class="font-medium text-stone-600 block">Gemini APIキー</span>
+                <input id="geminiApiKeyInput" type="password" autocomplete="off" placeholder="AIza..."
+                  class="w-full px-3 py-1.5 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              </label>
+              <label class="space-y-1">
+                <span class="font-medium text-stone-600 block">モデル名</span>
+                <input id="geminiModelInput" type="text" value="gemini-3.5-flash-lite" placeholder="例：gemini-3.5-flash-lite / gemini-3.8-flash"
+                  class="w-full px-3 py-1.5 rounded-lg border border-stone-300 bg-white font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-teal-500">
+              </label>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="saveGeminiKeyBtn" type="button"
+                class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-900 text-white font-medium transition">
+                この端末に保存
+              </button>
+              <button id="clearGeminiKeyBtn" type="button"
+                class="px-3 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-rose-50 hover:text-rose-700 text-stone-600 font-medium transition">
+                キーを削除
+              </button>
+            </div>
+            <div class="pt-2 border-t border-stone-200 grid grid-cols-1 md:grid-cols-2 gap-2">
+              <button id="apiGenerateCandidatesBtn" type="button"
+                class="w-full py-2 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold flex items-center justify-center gap-1.5 transition shadow-sm">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>① 候補を直接生成して追加</span>
+              </button>
+              <button id="apiGenerateItineraryBtn" type="button"
+                class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-1.5 transition shadow-sm">
+                <i data-lucide="route" class="w-3.5 h-3.5"></i>
+                <span>② コースを直接生成して反映</span>
+              </button>
+            </div>
+            <p id="geminiApiStatusMsg" class="hidden text-[11px] font-medium px-2.5 py-1.5 rounded-lg"></p>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -596,6 +647,9 @@
 
   <script>
     const STORAGE_KEY = 'tabi_navi_state_v1';
+    const API_KEY_STORAGE_KEY = 'tabi_navi_gemini_api_key_v1';
+    const API_MODEL_STORAGE_KEY = 'tabi_navi_gemini_model_v1';
+    const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
     // Sample initial dataset (Kanazawa 1-night 2-day train trip, clearly labeled as sample estimates)
     function createSampleState() {
@@ -1509,6 +1563,11 @@ ${selected || '（特になし。おまかせで提案）'}
       });
 
       document.getElementById('promptPreview').textContent = buildCandidatePrompt();
+      const apiSec = document.getElementById('geminiApiSection');
+      if (apiSec) {
+        apiSec.classList.toggle('hidden', !canEdit);
+        if (canEdit) syncGeminiKeyUI();
+      }
     }
 
     // Modals
@@ -1891,6 +1950,171 @@ ${selected || '（特になし。おまかせで提案）'}
       document.getElementById('promptPreview').textContent = p;
       copyText(p, 'コース化プロンプトをコピーしました');
     });
+    function getSavedGeminiKey() {
+      try { return localStorage.getItem(API_KEY_STORAGE_KEY) || ''; } catch (e) { return ''; }
+    }
+    function getSavedGeminiModel() {
+      try { return localStorage.getItem(API_MODEL_STORAGE_KEY) || DEFAULT_GEMINI_MODEL; } catch (e) { return DEFAULT_GEMINI_MODEL; }
+    }
+    function syncGeminiKeyUI() {
+      const k = getSavedGeminiKey();
+      const m = getSavedGeminiModel();
+      const keyInp = document.getElementById('geminiApiKeyInput');
+      const modelInp = document.getElementById('geminiModelInput');
+      const badge = document.getElementById('geminiKeyStatusBadge');
+      if (keyInp) keyInp.value = k;
+      if (modelInp) modelInp.value = m;
+      if (badge) {
+        if (k) {
+          badge.textContent = '設定済み（端末内）';
+          badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800';
+        } else {
+          badge.textContent = '未設定';
+          badge.className = 'text-[10px] font-medium px-2 py-0.5 rounded-full bg-stone-100 text-stone-500';
+        }
+      }
+    }
+    function setGeminiStatus(msg, type = 'info') {
+      const el = document.getElementById('geminiApiStatusMsg');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (type === 'error') {
+        el.className = 'text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700';
+      } else if (type === 'ok') {
+        el.className = 'text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-800';
+      } else {
+        el.className = 'text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-stone-100 border border-stone-200 text-stone-700';
+      }
+    }
+
+    function applyAiJsonText(raw) {
+      const cleaned = String(raw || '').replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+      const parsed = JSON.parse(cleaned);
+      if (Array.isArray(parsed.candidates)) {
+        parsed.candidates.forEach((c, i) => {
+          state.candidates.push({
+            id: 'c_ai_' + Date.now() + '_' + i,
+            name: c.name || '名称未設定',
+            type: c.type === 'meal' ? 'meal' : 'spot',
+            area: c.area || '',
+            duration: c.duration || '',
+            cost: Number(c.cost) || 0,
+            desc: c.desc || '',
+            votes: {},
+            notes: {}
+          });
+        });
+        saveLocal();
+        currentTab = 'candidates';
+        renderAll();
+        showToast(`${parsed.candidates.length}件の候補を追加しました`);
+        return { ok: true, count: parsed.candidates.length, kind: 'candidates' };
+      } else if (Array.isArray(parsed.itinerary)) {
+        state.itinerary = parsed.itinerary.map((it, i) => ({
+          id: 'i_ai_' + Date.now() + '_' + i,
+          day: Number(it.day) || 1,
+          type: it.type === 'train' ? 'train' : it.type === 'meal' ? 'meal' : 'spot',
+          transportMode: TRANSPORT_MODES[it.transportMode] ? it.transportMode : 'train',
+          time: it.time || '',
+          title: it.title || '予定',
+          fromStation: it.fromStation || '',
+          toStation: it.toStation || '',
+          line: it.line || '',
+          duration: it.duration || '',
+          cost: Number(it.cost) || 0,
+          memo: it.memo || ''
+        }));
+        saveLocal();
+        currentTab = 'itinerary';
+        renderAll();
+        showToast(`${parsed.itinerary.length}件の予定を反映しました`);
+        return { ok: true, count: parsed.itinerary.length, kind: 'itinerary' };
+      }
+      return { ok: false };
+    }
+
+    async function callGeminiDirect(promptText, btnEl) {
+      if (!isOrganizer()) { showToast('主催者モードでのみ実行できます'); return; }
+      const key = getSavedGeminiKey().trim();
+      const model = (document.getElementById('geminiModelInput').value.trim() || getSavedGeminiModel() || DEFAULT_GEMINI_MODEL);
+      if (!key) {
+        setGeminiStatus('先にこの端末にGemini APIキーを保存してください。', 'error');
+        return;
+      }
+      const origHtml = btnEl.innerHTML;
+      btnEl.disabled = true;
+      btnEl.innerHTML = '<span>生成中...</span>';
+      setGeminiStatus(`Gemini (${model}) に問い合わせ中...`, 'info');
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: promptText }] }],
+            generationConfig: { responseMimeType: 'application/json' }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const msg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
+          setGeminiStatus(`APIエラー: ${msg}`, 'error');
+          return;
+        }
+        const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+          ? data.candidates[0].content.parts.map(p => p.text || '').join('')
+          : '';
+        if (!text) {
+          setGeminiStatus('返答テキストが空でした。モデル名や条件を確認してください。', 'error');
+          return;
+        }
+        const applied = applyAiJsonText(text);
+        if (applied.ok) {
+          setGeminiStatus(`${applied.count}件のデータを直接反映しました。`, 'ok');
+        } else {
+          setGeminiStatus('candidates / itinerary の形式が見つかりませんでした。', 'error');
+        }
+      } catch (e) {
+        setGeminiStatus('通信に失敗しました。ネット接続やAPIキーを確認してください。', 'error');
+      } finally {
+        btnEl.disabled = false;
+        btnEl.innerHTML = origHtml;
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    document.getElementById('saveGeminiKeyBtn').addEventListener('click', () => {
+      if (!isOrganizer()) return;
+      const k = document.getElementById('geminiApiKeyInput').value.trim();
+      const m = document.getElementById('geminiModelInput').value.trim() || DEFAULT_GEMINI_MODEL;
+      try {
+        if (k) localStorage.setItem(API_KEY_STORAGE_KEY, k);
+        else localStorage.removeItem(API_KEY_STORAGE_KEY);
+        localStorage.setItem(API_MODEL_STORAGE_KEY, m);
+      } catch (e) {}
+      syncGeminiKeyUI();
+      setGeminiStatus(k ? 'この端末だけにAPIキーを保存しました（共有URLには含まれません）。' : 'APIキーは未設定です。', 'ok');
+      showToast(k ? 'APIキーを端末に保存しました' : 'APIキーをクリアしました');
+    });
+
+    document.getElementById('clearGeminiKeyBtn').addEventListener('click', () => {
+      try {
+        localStorage.removeItem(API_KEY_STORAGE_KEY);
+      } catch (e) {}
+      syncGeminiKeyUI();
+      setGeminiStatus('この端末からAPIキーを削除しました。', 'info');
+      showToast('APIキーを削除しました');
+    });
+
+    document.getElementById('apiGenerateCandidatesBtn').addEventListener('click', function () {
+      callGeminiDirect(buildCandidatePrompt(), this);
+    });
+
+    document.getElementById('apiGenerateItineraryBtn').addEventListener('click', function () {
+      callGeminiDirect(buildItineraryPrompt(), this);
+    });
+
     document.getElementById('applyAiJsonBtn').addEventListener('click', () => {
       const raw = document.getElementById('aiJsonInput').value.trim();
       if (!raw) { showToast('JSONを貼り付けてください'); return; }
