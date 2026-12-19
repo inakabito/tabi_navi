@@ -1067,15 +1067,17 @@
       }
     }
 
-    async function tryLoadFromHashAsync(hashStr) {
+    async function tryLoadFromHashAsync(hashStr, promptWho = false) {
       const parsed = await extractPayloadFromUrlAsync(hashStr);
       if (parsed && parsed.trip && Array.isArray(parsed.members)) {
         state = parsed;
-        currentUser = state.members[0] || state.trip.organizerName;
-        organizerUnlocked = !state.trip.organizerPasscode;
+        const firstParticipant = state.members.find(m => m && m !== state.trip.organizerName);
+        currentUser = firstParticipant || state.members[0] || state.trip.organizerName;
+        organizerUnlocked = false;
         currentDay = 1;
         saveLocal();
         renderAll();
+        if (promptWho) openUserModal();
         return true;
       }
       return false;
@@ -2655,7 +2657,7 @@ ${selected || '（特になし。おまかせで提案）'}
 
     // Init
     (async () => {
-      const loaded = await tryLoadFromHashAsync(window.location.hash);
+      const loaded = await tryLoadFromHashAsync(window.location.hash, true);
       if (!loaded) {
         loadLocal();
         renderAll();
