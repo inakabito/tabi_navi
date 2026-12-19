@@ -302,6 +302,10 @@
         </details>
 
         <div class="space-y-2 pt-1">
+          <label id="replaceCandidatesWrap" class="flex items-center gap-2 text-xs text-stone-700 bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 cursor-pointer">
+            <input id="replaceCandidatesCheckbox" type="checkbox" class="rounded border-stone-300 text-teal-700 focus:ring-teal-500">
+            <span>候補の生成・取込時に、今の候補を入れ替える（サンプルを消して作り直す）</span>
+          </label>
           <label class="text-xs font-medium text-stone-700 block">AIの返答（JSON）をここに貼り付けて反映</label>
           <textarea id="aiJsonInput" rows="4" placeholder='{"candidates":[...]} または {"itinerary":[...]} のJSONを貼り付け'
             class="w-full p-3 rounded-xl border border-stone-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
@@ -1170,6 +1174,7 @@
 ${selected || '（特になし。おまかせで提案）'}
 
 お願い:
+- 1日目の最初の移動の fromStation は必ず「${state.trip.originStation}」から開始し、最終日の最後の移動の toStation は必ず「${state.trip.originStation}」に戻ること（最寄り駅を勝手に主要ターミナル駅へ省略・変更しないこと）
 - 移動区間は type: "train" として独立させ、transportMode（"train" / "bus" / "taxi" / "car" / "walk" / "bike"）・fromStation・toStation・line・cost（片道目安円）を入れる
 
 出力JSON形式:
@@ -1647,6 +1652,8 @@ ${selected || '（特になし。おまかせで提案）'}
           : 'grid grid-cols-1 gap-2.5';
       }
       if (resetBtn) resetBtn.classList.toggle('hidden', !canEdit);
+      const replaceWrap = document.getElementById('replaceCandidatesWrap');
+      if (replaceWrap) replaceWrap.classList.toggle('hidden', !canEdit);
       if (jsonTa) {
         jsonTa.placeholder = canEdit
           ? '{"candidates":[...]} または {"itinerary":[...]} のJSONを貼り付け'
@@ -1931,13 +1938,25 @@ ${selected || '（特になし。おまかせで提案）'}
       ['inputOriginStation', 'originStation'],
       ['inputPreferences', 'preferences']
     ];
+    function syncSetupInputsToState() {
+      setupBind.forEach(([elId, key]) => {
+        const el = document.getElementById(elId);
+        if (el) state.trip[key] = el.value.trim ? el.value.trim() : el.value;
+      });
+      const bEl = document.getElementById('inputBudget');
+      if (bEl && bEl.value !== '') state.trip.budgetPerPerson = Number(bEl.value) || 0;
+    }
+
     setupBind.forEach(([elId, key]) => {
-      document.getElementById(elId).addEventListener('change', (e) => {
+      const el = document.getElementById(elId);
+      const onUpdate = (e) => {
         state.trip[key] = e.target.value;
         saveLocal();
         renderHeader();
         document.getElementById('promptPreview').textContent = buildCandidatePrompt();
-      });
+      };
+      el.addEventListener('input', onUpdate);
+      el.addEventListener('change', onUpdate);
     });
     function syncDaysAndAutoNights(newDays) {
       const d = Math.min(30, Math.max(1, Number(newDays) || 1));
@@ -2045,12 +2064,16 @@ ${selected || '（特になし。おまかせで提案）'}
 
     // AI Bridge Buttons
     document.getElementById('copyCandidatePromptBtn').addEventListener('click', () => {
+      syncSetupInputsToState();
+      saveLocal();
       const p = buildCandidatePrompt();
       document.getElementById('promptPreview').textContent = p;
       copyText(p, '候補出しプロンプトをコピーしました');
     });
     document.getElementById('copyItineraryPromptBtn').addEventListener('click', () => {
       if (!isOrganizer()) { showToast('コース化プロンプトは主催者専用です'); return; }
+      syncSetupInputsToState();
+      saveLocal();
       const p = buildItineraryPrompt();
       document.getElementById('promptPreview').textContent = p;
       copyText(p, 'コース化プロンプトをコピーしました');
@@ -2149,24 +2172,28 @@ ${selected || '（特になし。おまかせで提案）'}
       const cleaned = String(raw || '').replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
       const parsed = JSON.parse(cleaned);
       if (Array.isArray(parsed.candidates)) {
-        parsed.candidates.forEach((c, i) => {
-          state.candidates.push({
-            id: 'c_ai_' + Date.now() + '_' + i,
-            name: c.name || '名称未設定',
-            type: c.type === 'meal' ? 'meal' : 'spot',
-            area: c.area || '',
-            duration: c.duration || '',
-            cost: Number(c.cost) || 0,
-            desc: c.desc || '',
-            votes: {},
-            notes: {}
-          });
-        });
+        const mapped = parsed.candidates.map((c, i) => ({
+          id: 'c_ai_' + Date.now() + '_' + i,
+          name: c.name || '名称未設定',
+          type: c.type === 'meal' ? 'meal' : 'spot',
+          area: c.area || '',
+          duration: c.duration || '',
+          cost: Number(c.cost) || 0,
+          desc: c.desc || '',
+          votes: {},
+          notes: {}
+        }));
+        const shouldReplace = isOrganizer() && document.getElementById('replaceCandidatesCheckbox')?.checked;
+        if (shouldReplace) {
+          state.candidates = mapped;
+        } else {
+          state.candidates = [...mapped, ...state.candidates];
+        }
         saveLocal();
         currentTab = 'candidates';
         renderAll();
-        showToast(`${parsed.candidates.length}件の候補を追加しました`);
-        return { ok: true, count: parsed.candidates.length, kind: 'candidates' };
+        showToast(shouldReplace ? `${mapped.length}件の候補に入れ替えました` : `${mapped.length}件の候補を先頭に追加しました`);
+        return { ok: true, count: mapped.length, kind: 'candidates' };
       } else if (Array.isArray(parsed.itinerary)) {
         state.itinerary = parsed.itinerary.map((it, i) => ({
           id: 'i_ai_' + Date.now() + '_' + i,
@@ -2316,10 +2343,14 @@ ${selected || '（特になし。おまかせで提案）'}
     });
 
     document.getElementById('apiGenerateCandidatesBtn').addEventListener('click', function () {
+      syncSetupInputsToState();
+      saveLocal();
       callAiDirect(buildCandidatePrompt(), this, false);
     });
 
     document.getElementById('apiGenerateItineraryBtn').addEventListener('click', function () {
+      syncSetupInputsToState();
+      saveLocal();
       callAiDirect(buildItineraryPrompt(), this, true);
     });
 
@@ -2330,23 +2361,27 @@ ${selected || '（特になし。おまかせで提案）'}
         const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
         const parsed = JSON.parse(cleaned);
         if (Array.isArray(parsed.candidates)) {
-          parsed.candidates.forEach((c, i) => {
-            state.candidates.push({
-              id: 'c_ai_' + Date.now() + '_' + i,
-              name: c.name || '名称未設定',
-              type: c.type === 'meal' ? 'meal' : 'spot',
-              area: c.area || '',
-              duration: c.duration || '',
-              cost: Number(c.cost) || 0,
-              desc: c.desc || '',
-              votes: {},
-              notes: {}
-            });
-          });
+          const mapped = parsed.candidates.map((c, i) => ({
+            id: 'c_ai_' + Date.now() + '_' + i,
+            name: c.name || '名称未設定',
+            type: c.type === 'meal' ? 'meal' : 'spot',
+            area: c.area || '',
+            duration: c.duration || '',
+            cost: Number(c.cost) || 0,
+            desc: c.desc || '',
+            votes: {},
+            notes: {}
+          }));
+          const shouldReplace = isOrganizer() && document.getElementById('replaceCandidatesCheckbox')?.checked;
+          if (shouldReplace) {
+            state.candidates = mapped;
+          } else {
+            state.candidates = [...mapped, ...state.candidates];
+          }
           saveLocal();
           currentTab = 'candidates';
           renderAll();
-          showToast(`${parsed.candidates.length}件の候補を追加しました`);
+          showToast(shouldReplace ? `${mapped.length}件の候補に入れ替えました` : `${mapped.length}件の候補を先頭に追加しました`);
         } else if (Array.isArray(parsed.itinerary)) {
           if (!isOrganizer()) {
             showToast('しおり（コース）の反映は主催者のみ実行できます');
