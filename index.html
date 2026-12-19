@@ -981,22 +981,28 @@ ${selected || '（特になし。おまかせで提案）'}
     function renderRoleBanner() {
       const banner = document.getElementById('roleBanner');
       if (isOrganizer()) {
-        banner.className = 'rounded-xl px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 border bg-teal-50 border-teal-200 text-teal-900';
+        banner.className = 'rounded-xl px-3.5 py-2.5 text-xs border bg-teal-50 border-teal-200 text-teal-900 space-y-1';
         banner.innerHTML = `
-          <span class="flex items-center gap-1.5 font-medium">
-            <i data-lucide="shield-check" class="w-4 h-4 text-teal-700 shrink-0"></i>
-            <strong>${escapeHtml(currentUser)}（主催者モード）</strong>：全体設定・スポット追加・しおり編集ができます。
-          </span>
-          <span class="text-[11px] text-teal-700/90">投票は「${escapeHtml(currentUser)}」の欄だけ変更可能</span>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 font-bold min-w-0">
+              <i data-lucide="shield-check" class="w-4 h-4 text-teal-700 shrink-0"></i>
+              <span class="truncate">${escapeHtml(currentUser)}（主催者モード）</span>
+            </div>
+            <span class="text-[11px] text-teal-700/90 shrink-0 whitespace-nowrap">投票は自分の欄のみ</span>
+          </div>
+          <p class="text-[11px] text-teal-900/85 pl-[22px] leading-relaxed">全体設定・スポット追加・しおり編集ができます。</p>
         `;
       } else {
-        banner.className = 'rounded-xl px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 border bg-white border-stone-200 text-stone-700';
+        banner.className = 'rounded-xl px-3.5 py-2.5 text-xs border bg-white border-stone-200 text-stone-700 space-y-1';
         banner.innerHTML = `
-          <span class="flex items-center gap-1.5">
-            <i data-lucide="lock" class="w-4 h-4 text-amber-600 shrink-0"></i>
-            <strong>${escapeHtml(currentUser)}（参加者モード）</strong>：自分の投票・ひとことメモだけ編集できます（他人の分は保護）。
-          </span>
-          <button type="button" id="bannerSwitchBtn" class="text-[11px] font-semibold text-teal-700 hover:underline">切替</button>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 font-bold min-w-0">
+              <i data-lucide="lock" class="w-4 h-4 text-amber-600 shrink-0"></i>
+              <span class="truncate">${escapeHtml(currentUser)}（参加者モード）</span>
+            </div>
+            <button type="button" id="bannerSwitchBtn" class="text-[11px] font-semibold text-teal-700 hover:underline shrink-0 whitespace-nowrap">切替</button>
+          </div>
+          <p class="text-[11px] text-stone-600 pl-[22px] leading-relaxed">自分の投票・ひとことメモだけ編集できます（他人の分は保護）。</p>
         `;
         const bBtn = document.getElementById('bannerSwitchBtn');
         if (bBtn) bBtn.addEventListener('click', openUserModal);
